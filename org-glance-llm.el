@@ -3,7 +3,7 @@
 ;; Author: Dmitry Akatov <dmitry.akatov@protonmail.com>
 ;; Maintainer: Dmitry Akatov <dmitry.akatov@protonmail.com>
 ;; URL: https://github.com/rails-to-cosmos/org-glance-llm
-;; Version: 0.5.2.0.20261110.0
+;; Version: 0.5.3.0.20261123.0
 ;; Package-Requires: ((emacs "29.1") (org-glance "1.24") (agnostic-llm "0.12.0.0.20261025.0") (table-view "0"))
 ;; Keywords: convenience, outlines
 ;; SPDX-License-Identifier: MIT
@@ -16,8 +16,8 @@
 ;;
 ;; The `l' action: pick a headline and open the `agnostic-llm' menu pinned to
 ;; the headline's content-addressable data directory, so the CLI's per-directory
-;; context accumulates there.  The menu selects the provider first; its model
-;; choices then come from that provider's catalog.  The `*llm:…*' session
+;; context accumulates there.  The model menu combines the configured providers'
+;; catalogs.  The `*llm:…*' session
 ;; buffer is named for the headline's title (see `org-glance-llm--label'); the
 ;; data dir's hash is the fallback.
 ;;
@@ -57,34 +57,55 @@
 (defvar agnostic-llm-provider 'claude)
 (defvar agnostic-llm-session-name nil)
 
-(cl-defun org-glance-llm--provider-description ()
-  "Describe the provider choice like the menu's model option."
-  (format "Provider [%s]" agnostic-llm-provider))
+(defvar agnostic-llm-providers)
+(defvar agnostic-llm-model)
+(declare-function agnostic-llm--menu-option-value-from "agnostic-llm"
+                  (option arguments))
 
-(transient-define-suffix org-glance-llm--menu-set-provider ()
-  "Choose the provider, refresh its model choices, and keep the LLM menu open."
-  :description #'org-glance-llm--provider-description
-  :transient t
-  (interactive)
-  (call-interactively #'agnostic-llm-set-provider)
-  ;; A model or effort selected before the provider changed belongs to the old
-  ;; catalog.  Clear both live infixes; the redisplay reads the new catalog.
-  (dolist (command '(agnostic-llm--menu-model-option
-                     agnostic-llm--menu-effort-option))
-    (when-let* ((infix (transient-suffix-object command)))
-      (transient-infix-set infix nil))))
+(defun org-glance-llm--model-label (provider model)
+  "Return MODEL with a single leading PROVIDER prefix."
+  (let ((prefix (concat (symbol-name provider) "-")))
+    (concat prefix (string-remove-prefix prefix model))))
 
-(cl-defun org-glance-llm--install-provider-option ()
-  "Place the provider choice beside model in `agnostic-llm-menu'."
-  (when (ignore-errors (transient-get-suffix 'agnostic-llm-menu "B"))
-    (transient-remove-suffix 'agnostic-llm-menu "B"))
-  (when (ignore-errors (transient-get-suffix 'agnostic-llm-menu "-p"))
-    (transient-remove-suffix 'agnostic-llm-menu "-p"))
-  (transient-insert-suffix 'agnostic-llm-menu "-m"
-    '("-p" org-glance-llm--menu-set-provider)))
+(defun org-glance-llm--model-description ()
+  "Describe the active provider and effective model."
+  (format "Model [%s]"
+          (org-glance-llm--model-label
+           agnostic-llm-provider
+           (or (agnostic-llm--menu-option-value-from
+                'model (transient-get-value))
+               agnostic-llm-model "default"))))
+
+(defun org-glance-llm--read-model (prompt _initial-input _history)
+  "Read a qualified model with PROMPT and return its native name.
+Switch providers on selection and clear the previous provider's effort."
+  (let* ((choices
+          (cl-loop for (provider . spec) in agnostic-llm-providers
+                   append (cl-loop for (model) in (plist-get spec :models)
+                                   collect (list (org-glance-llm--model-label
+                                                  provider model)
+                                                 provider model))))
+         (choice (assoc (completing-read prompt choices nil t) choices)))
+    (when choice
+      (unless (eq (nth 1 choice) agnostic-llm-provider)
+        (agnostic-llm-set-provider (nth 1 choice))
+        (when-let* ((effort (transient-suffix-object
+                             'agnostic-llm--menu-effort-option)))
+          (transient-infix-set effort nil)))
+      (nth 2 choice))))
+
+(defun org-glance-llm--install-model-option ()
+  "Combine provider and model selection under the menu's model key."
+  (dolist (key '("B" "-p"))
+    (when (ignore-errors (transient-get-suffix 'agnostic-llm-menu key))
+      (transient-remove-suffix 'agnostic-llm-menu key)))
+  (transient-suffix-put 'agnostic-llm-menu "-m" :reader
+                        #'org-glance-llm--read-model)
+  (transient-suffix-put 'agnostic-llm-menu "-m" :description
+                        #'org-glance-llm--model-description))
 
 (with-eval-after-load 'agnostic-llm
-  (org-glance-llm--install-provider-option))
+  (org-glance-llm--install-model-option))
 
 (cl-defun org-glance-llm--slug (title)
   "Downcased dash-separated slug of TITLE, or nil when it has no word chars.
