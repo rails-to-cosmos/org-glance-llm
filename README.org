@@ -7,8 +7,8 @@ sibling =elpa= tooling. =make check-emacs= reads its installation receipt.
 Override =ELPA_TOOLS=, =EMACS=, or =EMACS_CONFIG= as needed; =DEV=1= permits
 working changes and same-version replacements. =packages.json= selects files;
 the Lisp header owns the version and dependencies. Eask derives both.
-The timestamp requirement on =agnostic-llm= is now its corresponding release,
-=0.12.0.0.20261025.0=. Restart Emacs after upgrading.
+The minimum =agnostic-llm= release is =0.14.0.0.20261128.0=.
+Restart Emacs after upgrading.
 
 * Overview
 
@@ -57,9 +57,22 @@ session identity, so =worker= and =reviewer= coexist under one headline.
 ** Provider and model
 
 In the pinned =agnostic-llm= menu, =-m= lists models from every configured
-provider.  Choose =codex-gpt-6-astra= to run Codex with =gpt-6-astra=, or
-=claude-sonnet-5= to run Claude with =claude-sonnet-5=.  Changing providers
+provider. Choose =codex-gpt-6.2-sol= to run Codex with =gpt-6.2-sol=, or
+=claude-sonnet-5-5= to run Claude with =claude-sonnet-5-5=. Changing providers
 saves the new provider and clears the previous effort override.
+
+Enter an unlisted native model name for the active provider, or use
+=provider/native-name= to select another configured provider. For example,
+=codex/my-custom-model= passes =my-custom-model= to Codex, and
+=claude/claude-private-model= passes =claude-private-model= to Claude.
+Provider-prefixed completion labels remain accepted. Empty input clears the
+override. =M= saves a native default name for later sessions. The CLI and your
+account determine whether a name is supported; unknown models use the CLI's
+own effort default. Add an entry to =agnostic-llm-providers= to keep a custom
+name in the completion catalog and declare its supported effort levels.
+
+The shared catalog includes current and non-retired older Claude versions and
+all ten selectable models advertised by Codex CLI 0.172.0 on 2026-11-28.
 
 | Key  | Action                                       |
 |------+----------------------------------------------|

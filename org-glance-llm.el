@@ -3,8 +3,8 @@
 ;; Author: Dmitry Akatov <dmitry.akatov@protonmail.com>
 ;; Maintainer: Dmitry Akatov <dmitry.akatov@protonmail.com>
 ;; URL: https://github.com/rails-to-cosmos/org-glance-llm
-;; Version: 0.5.3.0.20261123.0
-;; Package-Requires: ((emacs "29.1") (org-glance "1.24") (agnostic-llm "0.12.0.0.20261025.0") (table-view "0"))
+;; Version: 0.6.0.0.20261128.0
+;; Package-Requires: ((emacs "29.1") (org-glance "1.24") (agnostic-llm "0.14.0.0.20261128.0") (table-view "0"))
 ;; Keywords: convenience, outlines
 ;; SPDX-License-Identifier: MIT
 
@@ -76,8 +76,26 @@
                 'model (transient-get-value))
                agnostic-llm-model "default"))))
 
-(defun org-glance-llm--read-model (prompt _initial-input _history)
-  "Read a qualified model with PROMPT and return its native name.
+(defun org-glance-llm--custom-model-choice (name)
+  "Resolve custom NAME into its label, provider and native model name."
+  (let ((provider agnostic-llm-provider)
+        (model name)
+        (prefix-length 0))
+    (dolist (entry agnostic-llm-providers)
+      (let ((prefix (concat (symbol-name (car entry)) "/")))
+        (when (and (> (length prefix) prefix-length)
+                   (string-prefix-p prefix name))
+          (let ((native (substring name (length prefix))))
+            (when (string-empty-p native)
+              (user-error "Enter a model name after %s" prefix))
+            (setq provider (car entry)
+                  prefix-length (length prefix)
+                  model native)))))
+    (list name provider model)))
+
+(defun org-glance-llm--read-model (prompt initial-input history)
+  "Read a model with PROMPT, INITIAL-INPUT and HISTORY; return its native name.
+Accept custom names for the active provider or a qualified provider prefix.
 Switch providers on selection and clear the previous provider's effort."
   (let* ((choices
           (cl-loop for (provider . spec) in agnostic-llm-providers
@@ -85,7 +103,11 @@ Switch providers on selection and clear the previous provider's effort."
                                    collect (list (org-glance-llm--model-label
                                                   provider model)
                                                  provider model))))
-         (choice (assoc (completing-read prompt choices nil t) choices)))
+         (name (string-trim
+                (completing-read prompt choices nil nil initial-input history)))
+         (choice (unless (string-empty-p name)
+                   (or (assoc name choices)
+                       (org-glance-llm--custom-model-choice name)))))
     (when choice
       (unless (eq (nth 1 choice) agnostic-llm-provider)
         (agnostic-llm-set-provider (nth 1 choice))
