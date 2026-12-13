@@ -3,8 +3,8 @@
 ;; Author: Dmitry Akatov <dmitry.akatov@protonmail.com>
 ;; Maintainer: Dmitry Akatov <dmitry.akatov@protonmail.com>
 ;; URL: https://github.com/rails-to-cosmos/org-glance-llm
-;; Version: 0.6.0.0.20261128.0
-;; Package-Requires: ((emacs "29.1") (org-glance "1.24") (agnostic-llm "0.14.0.0.20261128.0") (table-view "0"))
+;; Version: 0.7.0.0.20261213.0
+;; Package-Requires: ((emacs "29.1") (org-glance "1.24") (agnostic-llm "0.16.0.0.20261213.0") (table-view "0"))
 ;; Keywords: convenience, outlines
 ;; SPDX-License-Identifier: MIT
 
@@ -40,6 +40,7 @@
 ;; load or byte-compile time.
 (declare-function agnostic-llm-menu "agnostic-llm" (&optional root label))
 (declare-function agnostic-llm-set-provider "agnostic-llm" (provider))
+(declare-function agnostic-llm-model-choices "agnostic-llm" ())
 (declare-function org-glance-perf:register "org-glance-perf" (&rest args))
 
 (with-eval-after-load 'org-glance-perf
@@ -59,6 +60,7 @@
 
 (defvar agnostic-llm-providers)
 (defvar agnostic-llm-model)
+(defvar agnostic-llm-effort)
 (declare-function agnostic-llm--menu-option-value-from "agnostic-llm"
                   (option arguments))
 
@@ -98,11 +100,12 @@
 Accept custom names for the active provider or a qualified provider prefix.
 Switch providers on selection and clear the previous provider's effort."
   (let* ((choices
-          (cl-loop for (provider . spec) in agnostic-llm-providers
-                   append (cl-loop for (model) in (plist-get spec :models)
+          (cl-loop for (provider) in agnostic-llm-providers
+                   append (let ((agnostic-llm-provider provider))
+                            (cl-loop for model in (agnostic-llm-model-choices)
                                    collect (list (org-glance-llm--model-label
                                                   provider model)
-                                                 provider model))))
+                                                 provider model)))))
          (name (string-trim
                 (completing-read prompt choices nil nil initial-input history)))
          (choice (unless (string-empty-p name)
@@ -149,19 +152,13 @@ Non-alphanumeric runs become one dash, edges trimmed (\"Buy milk (2L)!\" ->
 (cl-defun org-glance-llm--session-buffer
     (dir &key (provider agnostic-llm-provider) session-name)
   "The live PROVIDER SESSION-NAME buffer rooted at DIR, or nil.
-DIR is a headline's content-addressable data dir -- a full-hash path unique to
-the headline -- so matching a `*llm:…*' buffer's `default-directory' against it
-reuses that session, independent of the title label.  PROVIDER and SESSION-NAME
-complete the identity."
+Compare DIR against the same effective root used to build the session table."
   (cl-find-if (lambda (buf)
-                (and (org-glance-llm--session-buffer? buf)
-                     (eq (buffer-local-value 'agnostic-llm-provider buf) provider)
-                     (equal (buffer-local-value 'agnostic-llm-session-name buf)
+                (and (equal (buffer-local-value 'agnostic-llm-session-name buf)
                             session-name)
                      (ignore-errors
-                       (file-equal-p (buffer-local-value 'default-directory buf)
-                                     dir))))
-              (buffer-list)))
+                       (file-equal-p (org-glance-llm--buffer-dir buf) dir))))
+              (org-glance-llm--live-buffers provider)))
 
 (cl-defun org-glance-llm--label (metadata dir)
   "The `*llm:...*' label for METADATA's session rooted at DIR.
@@ -405,10 +402,12 @@ session.  Project-directory overrides remain visible while their buffers live."
 (cl-defun org-glance-llm--recorded (graph)
   "Active provider's recorded sessions for GRAPH; O(recorded), never O(headlines).
 Claude's store encodes the project directory in each direct child.  Codex uses
-date-partitioned rollouts whose metadata names the working directory."
-  (if (eq agnostic-llm-provider 'codex)
-      (org-glance-llm--recorded-codex graph)
-    (org-glance-llm--recorded-encoded graph)))
+date-partitioned rollouts whose metadata names the working directory.
+Providers without a transcript store contribute only live buffers."
+  (when (agnostic-llm--provider-get :session-dir)
+    (if (eq agnostic-llm-provider 'codex)
+        (org-glance-llm--recorded-codex graph)
+      (org-glance-llm--recorded-encoded graph))))
 
 (cl-defun org-glance-llm--row-for
     (dir id title buf &key session-name provider-name transcript)
@@ -419,6 +418,7 @@ identify a named conversation."
   `((id . ,(if session-name (format "%s#%s" dir session-name) dir))
     (dir . ,dir)
     (headline . ,id)
+    (provider . ,agnostic-llm-provider)
     (session-name . ,session-name)
     (provider-name . ,provider-name)
     (cells . ((provider . ,(symbol-name agnostic-llm-provider))
@@ -497,9 +497,10 @@ The restarted session continues its transcript.
 The label: the owning headline's title slug, else the old buffer's label,
 else DIR's leaf."
   (let* ((dir (alist-get 'dir row))
+         (provider (alist-get 'provider row))
          (session-name (alist-get 'session-name row))
          (buf (org-glance-llm--session-buffer
-               dir :session-name session-name)))
+               dir :provider provider :session-name session-name)))
     (if (and (buffer-live-p buf)
              (process-live-p (get-buffer-process buf)))
         (pop-to-buffer buf)
@@ -508,13 +509,18 @@ else DIR's leaf."
              (label (cond ((org-glance-headline-metadata? meta)
                            (org-glance-llm--label meta dir))
                           (buf (org-glance-llm--buffer-label buf))
-                          (t (file-name-nondirectory (directory-file-name dir))))))
+                          (t (file-name-nondirectory (directory-file-name dir)))))
+             (same-provider (eq provider agnostic-llm-provider))
+             (agnostic-llm-provider provider)
+             (agnostic-llm-model (and same-provider agnostic-llm-model))
+             (agnostic-llm-effort (and same-provider agnostic-llm-effort)))
         (agnostic-llm dir label session-name)))))
 
 (cl-defun org-glance-llm--act-kill (row)
   "Kill ROW's live session buffer, after confirming."
   (let ((buf (org-glance-llm--session-buffer
               (alist-get 'dir row)
+              :provider (alist-get 'provider row)
               :session-name (alist-get 'session-name row))))
     (cond ((not (buffer-live-p buf)) (user-error "No live session buffer"))
           ((y-or-n-p (format "Kill %s? " (buffer-name buf)))
@@ -545,9 +551,7 @@ else DIR's leaf."
                                  ;; headline table's `g' (invariant 24).
                                  (pcase-let ((`(,id ,line ,col)
                                               (org-glance-view:point-context)))
-                                   (table-view-set-rows
-                                    (current-buffer)
-                                    (org-glance-llm--session-rows graph))
+                                   (funcall fill-fn (current-buffer))
                                    (table-view-apply-sort)
                                    (org-glance-view:restore-point id line col)))))))
     (org-glance-view:display-table graph "*org-glance-llm-sessions*"

@@ -62,6 +62,17 @@ pinned to its data dir and title label."
             (should (eq claude (org-glance-llm--session-buffer
                                 dir :provider 'claude)))))))))
 
+(ert-deftest org-glance-test:llm-session-identity-uses-root-override ()
+  "An LLM buffer can change directories and retain its original session root."
+  (with-temp-directory root
+    (let ((subdir (expand-file-name "src" root)))
+      (make-directory subdir)
+      (org-glance-test:with-llm-buffer (buf "project" subdir)
+        (with-current-buffer buf
+          (setq-local agnostic-llm--root-override root))
+        (should (eq buf (org-glance-llm--session-buffer root)))
+        (should-not (org-glance-llm--session-buffer subdir))))))
+
 (ert-deftest org-glance-test:llm-session-identity-includes-name ()
   "Two named sessions for one provider and root remain distinct."
   (with-temp-directory dir
@@ -230,6 +241,44 @@ buffers appear as `exited'/`running'; headlines without sessions are absent."
                     (should (equal "extra" (alist-get 'title cells)))
                     (should (equal "exited" (alist-get 'state cells))))))))))
 
+(ert-deftest org-glance-test:llm-sessions-without-transcript-store ()
+  "A provider without a transcript store lists its live buffer until killed."
+  (require 'agnostic-llm)
+  (org-glance-test:with-graph graph
+    (let ((agnostic-llm-providers '((antigravity :session-dir nil)))
+          (agnostic-llm-provider 'antigravity))
+      (org-glance-test:with-llm-buffer (buf "Antigravity" dir)
+        (let* ((rows (org-glance-llm--session-rows graph))
+               (cells (alist-get 'cells (car rows))))
+          (should (= 1 (length rows)))
+          (should (equal "antigravity" (alist-get 'provider cells)))
+          (should (equal (buffer-name buf) (alist-get 'buffer cells)))
+          (should (equal "exited" (alist-get 'state cells)))
+          (should (equal "" (alist-get 'last cells)))))
+      (should-not (org-glance-llm--session-rows graph)))))
+
+(ert-deftest org-glance-test:llm-session-actions-keep-row-provider ()
+  "Changing provider after rendering a row preserves its restart and kill targets."
+  (require 'agnostic-llm)
+  (org-glance-test:with-graph graph
+    (let ((agnostic-llm-providers '((antigravity :session-dir nil) (claude)))
+          (agnostic-llm-provider 'antigravity)
+          restarted)
+      (org-glance-test:with-llm-buffer (agy "agy-worker" dir "worker")
+        (let ((row (car (org-glance-llm--session-rows graph)))
+              (agnostic-llm-provider 'claude))
+          (org-glance-test:with-llm-buffer (claude "claude-worker" dir "worker")
+            (cl-letf (((symbol-function 'agnostic-llm)
+                       (lambda (&rest _) (setq restarted agnostic-llm-provider)))
+                      ((symbol-function 'y-or-n-p) (lambda (&rest _) t))
+                      ((symbol-function 'table-view-refresh) #'ignore)
+                      ((symbol-function 'table-view-apply-sort) #'ignore))
+              (org-glance-llm--act-open graph row)
+              (org-glance-llm--act-kill row))
+            (should (equal (list restarted (buffer-live-p agy) (buffer-live-p claude)
+                                 agnostic-llm-provider)
+                           '(antigravity nil t claude)))))))))
+
 (ert-deftest org-glance-test:llm-recorded-name-survives-table-and-restart ()
   "A stopped provider-named session keeps its role in the table and restart."
   (org-glance-test:with-graph graph
@@ -328,16 +377,17 @@ rescan step, and a live buffer absent from the store shows as a live row."
     (should-error (transient-get-suffix 'agnostic-llm-menu key)))
   (let ((agnostic-llm-providers
          '((claude :models (("claude-sonnet-5")))
-           (custom-cli :models (("gpt-6-astra")))))
+           (codex :models (("legacy-model" :hidden t)))
+           (antigravity :models (("fixture-model")))))
         (agnostic-llm-provider 'claude)
         (agnostic-llm-model nil)
-        (selection "custom-cli-gpt-6-astra")
+        (selection "antigravity-fixture-model")
         (changes 0)
         args)
     (cl-letf (((symbol-function 'completing-read)
                (lambda (_prompt choices &rest _)
                  (should (equal (mapcar #'car choices)
-                                '("claude-sonnet-5" "custom-cli-gpt-6-astra")))
+                                '("claude-sonnet-5" "antigravity-fixture-model")))
                  selection))
               ((symbol-function 'agnostic-llm-set-provider)
                (lambda (provider) (setq agnostic-llm-provider provider)))
@@ -352,17 +402,20 @@ rescan step, and a live buffer absent from the store shows as a live row."
               ((symbol-function 'transient-scope) (lambda () nil))
               ((symbol-function 'agnostic-llm)
                (lambda (&rest _)
-                 (should (eq agnostic-llm-provider 'custom-cli))
-                 (should (equal agnostic-llm-model "gpt-6-astra")))))
+                 (should (eq agnostic-llm-provider 'antigravity))
+                 (should (equal agnostic-llm-model "fixture-model")))))
       (let* ((option (cdr (transient-get-suffix 'agnostic-llm-menu "-m")))
              (reader (plist-get option :reader)))
         (setq args (list (concat (agnostic-llm--transient-option 'model)
                                  (funcall reader "Model: " nil nil))))
         (should (equal (funcall (plist-get option :description))
-                       "Model [custom-cli-gpt-6-astra]"))
+                       "Model [antigravity-fixture-model]"))
         (agnostic-llm--menu-open-session)
-        (should (equal (funcall reader "Model: " nil nil) "gpt-6-astra"))
-        (should (= changes 1))))))
+        (should (equal (funcall reader "Model: " nil nil) "fixture-model"))
+        (should (= changes 1))
+        (setq selection "codex/legacy-model")
+        (should (equal "legacy-model" (funcall reader "Model: " nil nil)))
+        (should (eq agnostic-llm-provider 'codex))))))
 
 (ert-deftest org-glance-test:llm-plugin-registration ()
   "Loading the plugin registers `l' / `L' in the transient; the loader

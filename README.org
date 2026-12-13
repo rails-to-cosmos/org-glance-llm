@@ -7,7 +7,7 @@ sibling =elpa= tooling. =make check-emacs= reads its installation receipt.
 Override =ELPA_TOOLS=, =EMACS=, or =EMACS_CONFIG= as needed; =DEV=1= permits
 working changes and same-version replacements. =packages.json= selects files;
 the Lisp header owns the version and dependencies. Eask derives both.
-The minimum =agnostic-llm= release is =0.14.0.0.20261128.0=.
+The minimum =agnostic-llm= release is =0.16.0.0.20261213.0=.
 Restart Emacs after upgrading.
 
 * Overview
@@ -15,8 +15,8 @@ Restart Emacs after upgrading.
 LLM sessions for [[https://github.com/rails-to-cosmos/org-glance][org-glance]] headlines — a separately installed *plugin*.
 
 Every headline gets its own [[https://github.com/rails-to-cosmos/agnostic-llm][agnostic-llm]] session, rooted in that headline's
-own directory, so the CLI's per-directory context accumulates per note.  Claude
-Code and OpenAI Codex are supported as separate providers.
+own directory. Claude Code, OpenAI Codex, and Google Antigravity are available
+as separate providers.
 
 * Install
 
@@ -48,7 +48,7 @@ A session is identified by its *directory*: the headline's
 content-addressable data dir, or its =:ORG_GLANCE_PROJECT_DIR:= drawer
 property when set (=C-c d= in a materialized buffer sets it).  Opening a
 headline returns to the LLM menu, where =c= reuses the selected provider and
-name.  One headline may keep independent Claude and Codex sessions.  The
+name.  One headline may keep independent sessions for each provider.  The
 LLM menu's =-n= option
 adds a named conversation: =worker= for the =org-glance= headline opens
 =*llm:org-glance-worker*=.  Provider, directory, and canonical name form the
@@ -57,9 +57,9 @@ session identity, so =worker= and =reviewer= coexist under one headline.
 ** Provider and model
 
 In the pinned =agnostic-llm= menu, =-m= lists models from every configured
-provider. Choose =codex-gpt-6.2-sol= to run Codex with =gpt-6.2-sol=, or
-=claude-sonnet-5-5= to run Claude with =claude-sonnet-5-5=. Changing providers
-saves the new provider and clears the previous effort override.
+provider. Choose =codex-gpt-6.3-astra= or =antigravity-gemini-4-hydrogen-medium=
+to select the provider and model together. Changing providers saves the new
+provider and clears the previous effort override.
 
 Enter an unlisted native model name for the active provider, or use
 =provider/native-name= to select another configured provider. For example,
@@ -70,9 +70,6 @@ override. =M= saves a native default name for later sessions. The CLI and your
 account determine whether a name is supported; unknown models use the CLI's
 own effort default. Add an entry to =agnostic-llm-providers= to keep a custom
 name in the completion catalog and declare its supported effort levels.
-
-The shared catalog includes current and non-retired older Claude versions and
-all ten selectable models advertised by Codex CLI 0.172.0 on 2026-11-28.
 
 | Key  | Action                                       |
 |------+----------------------------------------------|
@@ -102,7 +99,8 @@ materializes the owning headline, =k= kills a live buffer, =g= rescans.
 =L= reads only the selected provider's recorded sessions and overlays its live
 buffers.  Claude's directory-encoded store and Codex's rollout metadata both map
 directly back to headline ids, so opening the table remains O(recorded sessions)
-and never scans every headline.
+and never scans every headline. Antigravity contributes its Emacs session
+buffers. Use =/resume= in Antigravity to browse its saved conversations.
 
 * Development
 
