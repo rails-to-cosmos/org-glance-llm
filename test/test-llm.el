@@ -369,6 +369,19 @@ rescan step, and a live buffer absent from the store shows as a live row."
       (should-not (org-glance-llm--session-rows graph))
       (should-not (org-glance-llm--session-rows graph)))))
 
+(ert-deftest org-glance-test:llm-profile-model-label ()
+  "Show only the selected model when a Codex profile supplies defaults."
+  (require 'agnostic-llm)
+  (let ((agnostic-llm-provider 'codex)
+        (agnostic-llm-model "saved-model")
+        (arguments '("--profile=work" "--model=chosen")))
+    (cl-letf (((symbol-function 'transient-get-value) (lambda () arguments)))
+      (should (equal (org-glance-llm--model-description) "Model [codex-chosen]"))
+      (dolist (profile '("--profile=work" "--profile=default"))
+        (setq arguments (list profile))
+        (should (equal (org-glance-llm--model-description)
+                       "Model [codex-default]"))))))
+
 (ert-deftest org-glance-test:llm-model-selects-provider ()
   "Pick a qualified model and pass its native name to session launch."
   (require 'agnostic-llm)

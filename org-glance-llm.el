@@ -3,8 +3,8 @@
 ;; Author: Dmitry Akatov <dmitry.akatov@protonmail.com>
 ;; Maintainer: Dmitry Akatov <dmitry.akatov@protonmail.com>
 ;; URL: https://github.com/rails-to-cosmos/org-glance-llm
-;; Version: 0.7.0.0.20261213.0
-;; Package-Requires: ((emacs "29.1") (org-glance "1.24") (agnostic-llm "0.16.0.0.20261213.0") (table-view "0"))
+;; Version: 0.7.1.0.20261221.0
+;; Package-Requires: ((emacs "29.1") (org-glance "1.24") (agnostic-llm "0.18.1.0.20261221.0") (table-view "0"))
 ;; Keywords: convenience, outlines
 ;; SPDX-License-Identifier: MIT
 
@@ -61,7 +61,7 @@
 (defvar agnostic-llm-providers)
 (defvar agnostic-llm-model)
 (defvar agnostic-llm-effort)
-(declare-function agnostic-llm--menu-option-value-from "agnostic-llm"
+(declare-function agnostic-llm-menu-session-option "agnostic-llm"
                   (option arguments))
 
 (defun org-glance-llm--model-label (provider model)
@@ -74,9 +74,8 @@
   (format "Model [%s]"
           (org-glance-llm--model-label
            agnostic-llm-provider
-           (or (agnostic-llm--menu-option-value-from
-                'model (transient-get-value))
-               agnostic-llm-model "default"))))
+           (or (agnostic-llm-menu-session-option 'model (transient-get-value))
+               "default"))))
 
 (defun org-glance-llm--custom-model-choice (name)
   "Resolve custom NAME into its label, provider and native model name."

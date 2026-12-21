@@ -7,7 +7,7 @@ sibling =elpa= tooling. =make check-emacs= reads its installation receipt.
 Override =ELPA_TOOLS=, =EMACS=, or =EMACS_CONFIG= as needed; =DEV=1= permits
 working changes and same-version replacements. =packages.json= selects files;
 the Lisp header owns the version and dependencies. Eask derives both.
-The minimum =agnostic-llm= release is =0.16.0.0.20261213.0=.
+The minimum =agnostic-llm= release is =0.18.1.0.20261221.0=.
 Restart Emacs after upgrading.
 
 * Overview
@@ -70,6 +70,10 @@ override. =M= saves a native default name for later sessions. The CLI and your
 account determine whether a name is supported; unknown models use the CLI's
 own effort default. Add an entry to =agnostic-llm-providers= to keep a custom
 name in the completion catalog and declare its supported effort levels.
+
+With Codex selected, use =-P= to choose a profile for a fresh session.
+The model label shows =codex-default= when the selected Codex configuration
+supplies the model. See [[file:docs/system-design/2026-12-21-profile-model-system-design.md][Model selection with a Codex profile]].
 
 | Key  | Action                                       |
 |------+----------------------------------------------|
