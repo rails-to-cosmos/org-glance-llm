@@ -7,7 +7,7 @@ sibling =elpa= tooling. =make check-emacs= reads its installation receipt.
 Override =ELPA_TOOLS=, =EMACS=, or =EMACS_CONFIG= as needed; =DEV=1= permits
 working changes and same-version replacements. =packages.json= selects files;
 the Lisp header owns the version and dependencies. Eask derives both.
-The minimum =agnostic-llm= release is =0.18.1.0.20261221.0=.
+The minimum =agnostic-llm= release is =0.19.0.0.20261229.0=.
 Restart Emacs after upgrading.
 
 * Overview
@@ -58,21 +58,20 @@ session identity, so =worker= and =reviewer= coexist under one headline.
 
 In the pinned =agnostic-llm= menu, =-m= lists models from every configured
 provider. Choose =codex-gpt-6.3-astra= or =antigravity-gemini-4-hydrogen-medium=
-to select the provider and model together. Changing providers saves the new
-provider and clears the previous effort override.
+to select the provider and model together. The choice applies to this
+invocation. The saved provider stays as it was.
 
 Enter an unlisted native model name for the active provider, or use
 =provider/native-name= to select another configured provider. For example,
 =codex/my-custom-model= passes =my-custom-model= to Codex, and
 =claude/claude-private-model= passes =claude-private-model= to Claude.
-Provider-prefixed completion labels remain accepted. Empty input clears the
-override. =M= saves a native default name for later sessions. The CLI and your
-account determine whether a name is supported; unknown models use the CLI's
-own effort default. Add an entry to =agnostic-llm-providers= to keep a custom
+Empty input clears the override. =M= saves a default model for later sessions.
+The CLI and your account determine whether a name is supported. Unknown models
+use the CLI's effort default. Add an entry to =agnostic-llm-providers= to keep a custom
 name in the completion catalog and declare its supported effort levels.
 
 With Codex selected, use =-P= to choose a profile for a fresh session.
-The model label shows =codex-default= when the selected Codex configuration
+The model label shows =default= when the selected Codex configuration
 supplies the model. See [[file:docs/system-design/2026-12-21-profile-model-system-design.md][Model selection with a Codex profile]].
 
 | Key  | Action                                       |
@@ -80,7 +79,7 @@ supplies the model. See [[file:docs/system-design/2026-12-21-profile-model-syste
 | =-m= | choose a provider and model for this session |
 | =-e= | choose an effort for the selected model      |
 | =-n= | name an independent session                  |
-| =M=  | save a default model for the active provider |
+| =M=  | save a default model                       |
 
 Claude sessions use the Claude CLI and
 session store; Codex sessions use the Codex CLI and its date-partitioned rollout

@@ -3,8 +3,8 @@
 ;; Author: Dmitry Akatov <dmitry.akatov@protonmail.com>
 ;; Maintainer: Dmitry Akatov <dmitry.akatov@protonmail.com>
 ;; URL: https://github.com/rails-to-cosmos/org-glance-llm
-;; Version: 0.7.1.0.20261221.0
-;; Package-Requires: ((emacs "29.1") (org-glance "1.24") (agnostic-llm "0.18.1.0.20261221.0") (table-view "0"))
+;; Version: 0.8.0.0.20261229.0
+;; Package-Requires: ((emacs "29.1") (org-glance "1.24") (agnostic-llm "0.19.0.0.20261229.0") (table-view "0"))
 ;; Keywords: convenience, outlines
 ;; SPDX-License-Identifier: MIT
 
@@ -16,10 +16,10 @@
 ;;
 ;; The `l' action: pick a headline and open the `agnostic-llm' menu pinned to
 ;; the headline's content-addressable data directory, so the CLI's per-directory
-;; context accumulates there.  The model menu combines the configured providers'
-;; catalogs.  The `*llm:…*' session
-;; buffer is named for the headline's title (see `org-glance-llm--label'); the
-;; data dir's hash is the fallback.
+;; context accumulates there.  The shared model menu combines the configured
+;; providers' catalogs.  The `*llm:…*' session buffer is named for the
+;; headline's title (see `org-glance-llm--label'); the data dir's hash is the
+;; fallback.
 ;;
 ;; A session is identified by provider, data DIR, and canonical name.  Its data
 ;; dir remains the buffer's `default-directory'; named conversations coexist
@@ -39,8 +39,6 @@
 ;; autoload only when the command runs, so org-glance never pulls in vterm at
 ;; load or byte-compile time.
 (declare-function agnostic-llm-menu "agnostic-llm" (&optional root label))
-(declare-function agnostic-llm-set-provider "agnostic-llm" (provider))
-(declare-function agnostic-llm-model-choices "agnostic-llm" ())
 (declare-function org-glance-perf:register "org-glance-perf" (&rest args))
 
 (with-eval-after-load 'org-glance-perf
@@ -58,78 +56,8 @@
 (defvar agnostic-llm-provider 'claude)
 (defvar agnostic-llm-session-name nil)
 
-(defvar agnostic-llm-providers)
 (defvar agnostic-llm-model)
 (defvar agnostic-llm-effort)
-(declare-function agnostic-llm-menu-session-option "agnostic-llm"
-                  (option arguments))
-
-(defun org-glance-llm--model-label (provider model)
-  "Return MODEL with a single leading PROVIDER prefix."
-  (let ((prefix (concat (symbol-name provider) "-")))
-    (concat prefix (string-remove-prefix prefix model))))
-
-(defun org-glance-llm--model-description ()
-  "Describe the active provider and effective model."
-  (format "Model [%s]"
-          (org-glance-llm--model-label
-           agnostic-llm-provider
-           (or (agnostic-llm-menu-session-option 'model (transient-get-value))
-               "default"))))
-
-(defun org-glance-llm--custom-model-choice (name)
-  "Resolve custom NAME into its label, provider and native model name."
-  (let ((provider agnostic-llm-provider)
-        (model name)
-        (prefix-length 0))
-    (dolist (entry agnostic-llm-providers)
-      (let ((prefix (concat (symbol-name (car entry)) "/")))
-        (when (and (> (length prefix) prefix-length)
-                   (string-prefix-p prefix name))
-          (let ((native (substring name (length prefix))))
-            (when (string-empty-p native)
-              (user-error "Enter a model name after %s" prefix))
-            (setq provider (car entry)
-                  prefix-length (length prefix)
-                  model native)))))
-    (list name provider model)))
-
-(defun org-glance-llm--read-model (prompt initial-input history)
-  "Read a model with PROMPT, INITIAL-INPUT and HISTORY; return its native name.
-Accept custom names for the active provider or a qualified provider prefix.
-Switch providers on selection and clear the previous provider's effort."
-  (let* ((choices
-          (cl-loop for (provider) in agnostic-llm-providers
-                   append (let ((agnostic-llm-provider provider))
-                            (cl-loop for model in (agnostic-llm-model-choices)
-                                   collect (list (org-glance-llm--model-label
-                                                  provider model)
-                                                 provider model)))))
-         (name (string-trim
-                (completing-read prompt choices nil nil initial-input history)))
-         (choice (unless (string-empty-p name)
-                   (or (assoc name choices)
-                       (org-glance-llm--custom-model-choice name)))))
-    (when choice
-      (unless (eq (nth 1 choice) agnostic-llm-provider)
-        (agnostic-llm-set-provider (nth 1 choice))
-        (when-let* ((effort (transient-suffix-object
-                             'agnostic-llm--menu-effort-option)))
-          (transient-infix-set effort nil)))
-      (nth 2 choice))))
-
-(defun org-glance-llm--install-model-option ()
-  "Combine provider and model selection under the menu's model key."
-  (dolist (key '("B" "-p"))
-    (when (ignore-errors (transient-get-suffix 'agnostic-llm-menu key))
-      (transient-remove-suffix 'agnostic-llm-menu key)))
-  (transient-suffix-put 'agnostic-llm-menu "-m" :reader
-                        #'org-glance-llm--read-model)
-  (transient-suffix-put 'agnostic-llm-menu "-m" :description
-                        #'org-glance-llm--model-description))
-
-(with-eval-after-load 'agnostic-llm
-  (org-glance-llm--install-model-option))
 
 (cl-defun org-glance-llm--slug (title)
   "Downcased dash-separated slug of TITLE, or nil when it has no word chars.
