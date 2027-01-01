@@ -1,5 +1,8 @@
 #+TITLE: org-glance-llm
 
+[[https://github.com/rails-to-cosmos/org-glance-llm/blob/main/org-glance-llm.el][https://img.shields.io/badge/Emacs-29.1%2B-7F5AB6.svg]]
+[[https://github.com/rails-to-cosmos/org-glance-llm/blob/main/org-glance-llm.el][https://img.shields.io/badge/version-0.8.0.0.20270101.0-176B62.svg]]
+
 * Local installation
 
 =make install-emacs= builds the declared release into =~/.emacs.d= using the

@@ -3,7 +3,7 @@
 ;; Author: Dmitry Akatov <dmitry.akatov@protonmail.com>
 ;; Maintainer: Dmitry Akatov <dmitry.akatov@protonmail.com>
 ;; URL: https://github.com/rails-to-cosmos/org-glance-llm
-;; Version: 0.8.0.0.20261229.0
+;; Version: 0.8.0.0.20270101.0
 ;; Package-Requires: ((emacs "29.1") (org-glance "1.24") (agnostic-llm "0.19.0.0.20261229.0") (table-view "0"))
 ;; Keywords: convenience, outlines
 ;; SPDX-License-Identifier: MIT

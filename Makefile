@@ -32,7 +32,7 @@ clean:
 # e.g. 0.1.0.0.20260723.0).  `make major|minor|patch|build' bumps that base
 # component, resets the lower base components, stamps today's date and resets
 # REV; `make rev' bumps REV for another release the same day.  The version is
-# written to the package header; Eask derives its metadata from it.
+# written to the package header and README badge. Eask reads the header.
 .PHONY: major minor patch build rev bump-version
 major: BUMP := major
 minor: BUMP := minor
@@ -57,8 +57,11 @@ bump-version:
 	  *) echo "usage: make major|minor|patch|build|rev"; exit 1 ;; \
 	esac; \
 	new="$$maj.$$min.$$pat.$$bld.$$today.$$rev"; \
-	ORG_GLANCE_LLM_NEW_VERSION="$$new" perl -pi -e \
+	export ORG_GLANCE_LLM_NEW_VERSION="$$new"; \
+	perl -pi -e \
 	  's/^(;; Version: )[0-9][0-9.]*/$$1.$$ENV{ORG_GLANCE_LLM_NEW_VERSION}/e' org-glance-llm.el; \
+	perl -pi -e \
+	  's{(\]\[https://img\.shields\.io/badge/version-)[0-9.]+(?=-176B62\.svg\]\])}{$$1.$$ENV{ORG_GLANCE_LLM_NEW_VERSION}}e' README.org; \
 	echo "org-glance-llm: $$cur -> $$new"
 
 ELPA_TOOLS ?= $(abspath ../elpa)
